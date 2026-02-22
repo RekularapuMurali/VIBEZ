@@ -17,6 +17,8 @@ import {
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { likesApi } from '../api/likesApi';
+import { commentsApi } from '../api/commentsApi';
 
 const API_BASE_URL = "https://jiosavan-api-with-playlist.vercel.app/api";
 
@@ -58,20 +60,37 @@ const PersistentAudioPlayer = () => {
   const [currentSongIndex, setCurrentSongIndex] = useState(0);
   const audioRef = useRef(null);
 
-  // Load comments and liked status from localStorage
+  // Load comments and liked status from API
   useEffect(() => {
-    const savedComments = localStorage.getItem('songComments');
-    if (savedComments) {
-      setComments(JSON.parse(savedComments));
-    }
-  }, []);
+    const loadComments = async () => {
+      if (currentSong) {
+        try {
+          const response = await commentsApi.getSongComments(currentSong.id);
+          setComments(response.data.comments || []);
+        } catch (error) {
+          console.error('Error loading comments:', error);
+          setComments([]);
+        }
+      }
+    };
+    loadComments();
+  }, [currentSong]);
 
   useEffect(() => {
-    if (currentSong) {
-      const likedSongs = JSON.parse(localStorage.getItem('likedSongs') || '[]');
-      setIsLiked(likedSongs.some(song => song.id === currentSong.id));
-    }
+    const checkLikeStatus = async () => {
+      if (currentSong) {
+        try {
+          const response = await likesApi.checkLike(currentSong.id);
+          setIsLiked(response.data.isLiked);
+        } catch (error) {
+          console.error('Error checking like status:', error);
+          setIsLiked(false);
+        }
+      }
+    };
+    checkLikeStatus();
   }, [currentSong]);
+
 
   // Parse lyrics into lines when lyrics are loaded
   useEffect(() => {
@@ -126,69 +145,56 @@ const PersistentAudioPlayer = () => {
     window.dispatchEvent(event);
   };
 
-  const handleLike = () => {
+  const handleLike = async () => {
     if (!currentSong) return;
 
     try {
-      // Get existing liked songs from localStorage using likeData key
-      let existingData = localStorage.getItem("likeData");
-      let updatedData = [];
-
-      if (existingData) {
-        updatedData = JSON.parse(existingData);
-      }
-
-      // Check if song is already liked
-      const isAlreadyLiked = updatedData.some(item => item.id === currentSong.id);
-
-      if (isAlreadyLiked) {
+      if (isLiked) {
         // Remove from liked songs
-        updatedData = updatedData.filter(song => song.id !== currentSong.id);
-        localStorage.setItem("likeData", JSON.stringify(updatedData));
+        await likesApi.removeLike(currentSong.id);
         setIsLiked(false);
         emitNotification('Removed from favorites', 'success');
       } else {
         // Add to liked songs
-        updatedData.push(currentSong);
-        localStorage.setItem("likeData", JSON.stringify(updatedData));
+        await likesApi.addLike(currentSong);
         setIsLiked(true);
         emitNotification('Added to favorites', 'success');
       }
     } catch (error) {
       console.error('Error handling like:', error);
-      emitNotification('Failed to update favorites', 'error');
+      const message = error.response?.data?.message || 'Failed to update favorites';
+      emitNotification(message, 'error');
     }
   };
 
-  const handleAddComment = () => {
+  const handleAddComment = async () => {
     if (newComment.trim() && currentSong) {
       try {
-        const comment = {
-          id: Date.now(),
-          songId: currentSong.id,
-          text: newComment,
-          timestamp: new Date().toLocaleString(),
-          songName: currentSong.name,
-          artistName: currentSong.primaryArtists
-        };
-
-        const existingComments = JSON.parse(localStorage.getItem('songComments') || '[]');
-        const updatedComments = [...existingComments, comment];
+        const response = await commentsApi.addComment(
+          currentSong.id,
+          newComment,
+          currentSong.name,
+          currentSong.primaryArtists
+        );
         
-        localStorage.setItem('songComments', JSON.stringify(updatedComments));
-        setComments(updatedComments);
+        // Reload comments to get the new one
+        const commentsResponse = await commentsApi.getSongComments(currentSong.id);
+        setComments(commentsResponse.data.comments || []);
+        
         setNewComment('');
         setShowCommentInput(false);
-        emitNotification('Comment added successfully!', 'success');
+        emitNotification('Review added successfully!', 'success');
       } catch (error) {
         console.error('Error adding comment:', error);
-        emitNotification('Failed to add comment', 'error');
+        const message = error.response?.data?.message || 'Failed to add review';
+        emitNotification(message, 'error');
       }
     }
   };
 
   const getCurrentSongComments = () => {
-    return comments.filter(comment => comment.songId === currentSong?.id);
+    // Comments are already filtered by songId from the API
+    return comments;
   };
 
   // ✅ Step 1: List of known songs that work with lyrics.ovh (title only)
@@ -211,6 +217,7 @@ const lyricsSupportedSongs = [
   { title: "Hey Jude", artist: "The Beatles" },
   { title: "In the End", artist: "Linkin Park" },
   { title: "Radioactive", artist: "Imagine Dragons" },
+  {title: "I Wanna Be Yours",artist: "Arctic Monkeys"},
   { title: "Demons", artist: "Imagine Dragons" },
   { title: "Tum Hi Ho", artist: "Arijit Singh" },
   { title: "Tera Ban Jaunga", artist: "Akhil Sachdeva" },
@@ -362,7 +369,7 @@ const handleSongEnd = () => {
 
   return (
     <>
-      <div className="music-player-bar bg-black opacity-90">
+      <div className="music-player-bar bg-black  backdrop-blur-xl opacity-90">
         <div className="player-left">
           <div className="flex items-center gap-4">
             <img

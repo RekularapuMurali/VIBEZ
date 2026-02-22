@@ -1,19 +1,41 @@
 const express = require('express');
 const router = express.Router();
-const Playlist = require('../models/Playlist');
-const Song = require('../models/Song');
-const { protect } = require('../middleware/auth');
 
-// Get all playlists for the current user
-router.get('/', protect, async (req, res) => {
+// Mock playlists data
+const playlists = [
+  {
+    id: '1',
+    name: 'My Favorites',
+    description: 'A collection of my favorite songs',
+    userId: '1',
+    songs: ['1', '2'],
+    coverImage: 'https://via.placeholder.com/300x300/1db954/ffffff?text=My+Favorites',
+    createdAt: new Date(),
+    updatedAt: new Date()
+  },
+  {
+    id: '2',
+    name: 'Workout Mix',
+    description: 'Perfect for working out',
+    userId: '1',
+    songs: ['3'],
+    coverImage: 'https://via.placeholder.com/300x300/1db954/ffffff?text=Workout+Mix',
+    createdAt: new Date(),
+    updatedAt: new Date()
+  }
+];
+
+// Get all playlists
+router.get('/', async (req, res) => {
   try {
-    const playlists = await Playlist.find({ user: req.user.id });
+    const userId = '1'; // Mock user ID
+    const userPlaylists = playlists.filter(playlist => playlist.userId === userId);
     
     res.status(200).json({
       status: 'success',
-      results: playlists.length,
+      results: userPlaylists.length,
       data: {
-        playlists
+        playlists: userPlaylists
       }
     });
   } catch (error) {
@@ -25,22 +47,14 @@ router.get('/', protect, async (req, res) => {
 });
 
 // Get a single playlist
-router.get('/:id', protect, async (req, res) => {
+router.get('/:id', async (req, res) => {
   try {
-    const playlist = await Playlist.findById(req.params.id).populate('songs');
+    const playlist = playlists.find(p => p.id === req.params.id);
     
     if (!playlist) {
       return res.status(404).json({
         status: 'error',
         message: 'Playlist not found'
-      });
-    }
-    
-    // Check if the playlist belongs to the user
-    if (playlist.user.toString() !== req.user.id && !playlist.isPublic) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'You do not have permission to access this playlist'
       });
     }
     
@@ -59,9 +73,10 @@ router.get('/:id', protect, async (req, res) => {
 });
 
 // Create a new playlist
-router.post('/', protect, async (req, res) => {
+router.post('/', async (req, res) => {
   try {
-    const { name, description, isPublic } = req.body;
+    const { name, description } = req.body;
+    const userId = '1'; // Mock user ID
     
     if (!name) {
       return res.status(400).json({
@@ -70,12 +85,18 @@ router.post('/', protect, async (req, res) => {
       });
     }
     
-    const newPlaylist = await Playlist.create({
+    const newPlaylist = {
+      id: (playlists.length + 1).toString(),
       name,
-      description,
-      isPublic: isPublic || false,
-      user: req.user.id
-    });
+      description: description || '',
+      userId,
+      songs: [],
+      coverImage: 'https://via.placeholder.com/300x300/1db954/ffffff?text=' + encodeURIComponent(name),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    
+    playlists.push(newPlaylist);
     
     res.status(201).json({
       status: 'success',
@@ -91,104 +112,20 @@ router.post('/', protect, async (req, res) => {
   }
 });
 
-// Update a playlist
-router.patch('/:id', protect, async (req, res) => {
+// Add song to playlist
+router.post('/:id/songs', async (req, res) => {
   try {
-    const playlist = await Playlist.findById(req.params.id);
-    
-    if (!playlist) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'Playlist not found'
-      });
-    }
-    
-    // Check if the playlist belongs to the user
-    if (playlist.user.toString() !== req.user.id) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'You do not have permission to update this playlist'
-      });
-    }
-    
-    // Update fields
-    const { name, description, isPublic } = req.body;
-    
-    if (name) playlist.name = name;
-    if (description !== undefined) playlist.description = description;
-    if (isPublic !== undefined) playlist.isPublic = isPublic;
-    
-    await playlist.save();
-    
-    res.status(200).json({
-      status: 'success',
-      data: {
-        playlist
-      }
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: 'error',
-      message: error.message
-    });
-  }
-});
-
-// Delete a playlist
-router.delete('/:id', protect, async (req, res) => {
-  try {
-    const playlist = await Playlist.findById(req.params.id);
-    
-    if (!playlist) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'Playlist not found'
-      });
-    }
-    
-    // Check if the playlist belongs to the user
-    if (playlist.user.toString() !== req.user.id) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'You do not have permission to delete this playlist'
-      });
-    }
-    
-    await playlist.remove();
-    
-    res.status(204).json({
-      status: 'success',
-      data: null
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: 'error',
-      message: error.message
-    });
-  }
-});
-
-// Add a song to a playlist
-router.post('/:id/songs', protect, async (req, res) => {
-  try {
-    const playlist = await Playlist.findById(req.params.id);
-    
-    if (!playlist) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'Playlist not found'
-      });
-    }
-    
-    // Check if the playlist belongs to the user
-    if (playlist.user.toString() !== req.user.id) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'You do not have permission to update this playlist'
-      });
-    }
-    
     const { songId } = req.body;
+    const playlistId = req.params.id;
+    
+    const playlist = playlists.find(p => p.id === playlistId);
+    
+    if (!playlist) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Playlist not found'
+      });
+    }
     
     if (!songId) {
       return res.status(400).json({
@@ -197,27 +134,15 @@ router.post('/:id/songs', protect, async (req, res) => {
       });
     }
     
-    // Check if the song exists
-    const song = await Song.findOne({ id: songId });
-    
-    if (!song) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'Song not found'
-      });
-    }
-    
-    // Check if the song is already in the playlist
-    if (playlist.songs.includes(song._id)) {
+    if (playlist.songs.includes(songId)) {
       return res.status(400).json({
         status: 'error',
         message: 'Song is already in the playlist'
       });
     }
     
-    // Add song to playlist
-    playlist.songs.push(song._id);
-    await playlist.save();
+    playlist.songs.push(songId);
+    playlist.updatedAt = new Date();
     
     res.status(200).json({
       status: 'success',
@@ -234,10 +159,13 @@ router.post('/:id/songs', protect, async (req, res) => {
   }
 });
 
-// Remove a song from a playlist
-router.delete('/:id/songs/:songId', protect, async (req, res) => {
+// Remove song from playlist
+router.delete('/:id/songs/:songId', async (req, res) => {
   try {
-    const playlist = await Playlist.findById(req.params.id);
+    const playlistId = req.params.id;
+    const songId = req.params.songId;
+    
+    const playlist = playlists.find(p => p.id === playlistId);
     
     if (!playlist) {
       return res.status(404).json({
@@ -246,37 +174,17 @@ router.delete('/:id/songs/:songId', protect, async (req, res) => {
       });
     }
     
-    // Check if the playlist belongs to the user
-    if (playlist.user.toString() !== req.user.id) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'You do not have permission to update this playlist'
-      });
-    }
+    const songIndex = playlist.songs.indexOf(songId);
     
-    const songId = req.params.songId;
-    
-    // Check if the song exists
-    const song = await Song.findOne({ id: songId });
-    
-    if (!song) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'Song not found'
-      });
-    }
-    
-    // Check if the song is in the playlist
-    if (!playlist.songs.includes(song._id)) {
+    if (songIndex === -1) {
       return res.status(400).json({
         status: 'error',
         message: 'Song is not in the playlist'
       });
     }
     
-    // Remove song from playlist
-    playlist.songs = playlist.songs.filter(id => id.toString() !== song._id.toString());
-    await playlist.save();
+    playlist.songs.splice(songIndex, 1);
+    playlist.updatedAt = new Date();
     
     res.status(200).json({
       status: 'success',
@@ -284,6 +192,33 @@ router.delete('/:id/songs/:songId', protect, async (req, res) => {
       data: {
         playlist
       }
+    });
+  } catch (error) {
+    res.status(400).json({
+      status: 'error',
+      message: error.message
+    });
+  }
+});
+
+// Delete playlist
+router.delete('/:id', async (req, res) => {
+  try {
+    const playlistId = req.params.id;
+    const playlistIndex = playlists.findIndex(p => p.id === playlistId);
+    
+    if (playlistIndex === -1) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Playlist not found'
+      });
+    }
+    
+    playlists.splice(playlistIndex, 1);
+    
+    res.status(200).json({
+      status: 'success',
+      message: 'Playlist deleted successfully'
     });
   } catch (error) {
     res.status(400).json({

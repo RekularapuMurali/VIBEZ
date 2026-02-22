@@ -3,10 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faUser, faLock, faEnvelope, faHome } from '@fortawesome/free-solid-svg-icons';
 import toast, { Toaster } from 'react-hot-toast';
-import axios from 'axios';
+import authApi from '../api/authApi';
 import '../stylehomepage.css';
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -45,15 +43,11 @@ const Signup = () => {
     }
 
     try {
-      // Make API call to backend
-      const response = await axios.post(`${API_BASE_URL}/auth/signup`, {
-        name: formData.name,
-        email: formData.email,
-        password: formData.password
-      });
+      // Use mock API
+      const response = await authApi.signup(formData.name, formData.email, formData.password);
       
       // Store token and user data
-      const { token, data } = response.data;
+      const { token, data } = response;
       localStorage.setItem('token', token);
       sessionStorage.setItem('currentUser', JSON.stringify(data.user));
 
@@ -61,7 +55,7 @@ const Signup = () => {
       navigate('/');
     } catch (error) {
       console.error('Signup error:', error);
-      const errorMessage = error.response?.data?.message || 'Signup failed. Please try again.';
+      const errorMessage = error.message || 'Signup failed. Please try again.';
       toast.error(errorMessage);
     } finally {
       setIsLoading(false);

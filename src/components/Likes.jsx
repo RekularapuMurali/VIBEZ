@@ -1,9 +1,9 @@
 import axios from "axios";
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import Loading from "./Loading";
-import wavs from "../../public/wavs.gif";
-import empty from "../../public/empty3.gif";
+import wavs from "/wavs.gif";
+import empty from "/empty3.gif";
+
 import {
   animate,
   circIn,
@@ -51,26 +51,57 @@ function Likes() {
         const parsedData = JSON.parse(allData);
         console.log("Parsed likeData:", parsedData);
         
+        // Validate the data structure
+        if (!Array.isArray(parsedData)) {
+          console.error("Invalid data format: expected an array");
+          toast.error("Invalid data format in likes");
+          setdetails([]);
+          setSongs([]);
+          return;
+        }
+
+        // Filter out any invalid entries
+        const validData = parsedData.filter(song => 
+          song && 
+          typeof song === 'object' && 
+          song.name && 
+          song.downloadUrl && 
+          Array.isArray(song.downloadUrl) &&
+          song.image && 
+          Array.isArray(song.image) &&
+          song.artists && 
+          song.artists.primary
+        );
+
+        if (validData.length === 0) {
+          console.log("No valid songs found in likes");
+          setdetails([]);
+          setSongs([]);
+          return;
+        }
+        
         // Reverse the array to show newest likes first
-        setdetails(parsedData.reverse());
+        setdetails(validData.reverse());
         
         // Extract song details for display
-        const extractedSongs = parsedData.map((song) => ({
+        const extractedSongs = validData.map((song) => ({
           title: song.name,
-          url: song.downloadUrl[4].url,
-          image: song.image[2].url,
+          url: song.downloadUrl[4]?.url || '',
+          image: song.image[2]?.url || '',
           artist: song.artists.primary.map((artist) => artist.name).join(" , "),
-          album: song.album.name,
-          year: song.year
+          album: song.album?.name || '',
+          year: song.year || ''
         }));
         console.log("Extracted songs:", extractedSongs);
         setSongs(extractedSongs);
         
         // Fetch suggestions based on liked songs
-        fetchSuggestions(parsedData);
+        fetchSuggestions(validData);
       } catch (error) {
         console.error("Error parsing liked songs:", error);
         toast.error("Error loading liked songs");
+        setdetails([]);
+        setSongs([]);
       }
     } else {
       console.log("No liked songs found in localStorage");
@@ -88,7 +119,6 @@ function Likes() {
         const response = await axios.get(
           `${API_BASE_URL}/songs/${song.id}/suggestions`
         );
-
         const newSongs = response.data.data.filter((suggestion) => {
           if (seenSongs.has(suggestion.id) || likedSongs.some(ls => ls.id === suggestion.id)) {
             return false;
@@ -96,7 +126,6 @@ function Likes() {
           seenSongs.add(suggestion.id);
           return true;
         });
-
         suggestions.push(...newSongs);
       } catch (error) {
         console.error(`Error fetching suggestions for song ${song.id}:`, error);
@@ -253,8 +282,9 @@ function Likes() {
 
   function next() {
     if (index < details.length - 1) {
-      setindex(index++);
-      audioseter(index);
+      const newIndex = index + 1;
+      setindex(newIndex);
+      audioseter(newIndex);
     } else {
       setindex(0);
       setsonglink([details[0]]);
@@ -263,8 +293,9 @@ function Likes() {
 
   function pre() {
     if (index > 0) {
-      setindex(index--);
-      audioseter(index);
+      const newIndex = index - 1;
+      setindex(newIndex);
+      audioseter(newIndex);
     } else {
       setindex(details.length - 1);
       setsonglink([details[details.length - 1]]);
@@ -344,52 +375,41 @@ function Likes() {
   };
 
   var title = songlink[0]?.name;
-  document.title = `${title ? title : "THE ULTIMATE SONGS"}`;
+  document.title = `${title ? title : "VIBEZ"}`;
 
   return (
-    <div className="w-full h-screen bg--700">
+    <div className="w-full h-screen bg-black">
       <Toaster position="top-center" reverseOrder={false} />
-      <div className="w-full justify-between px-3 fixed z-[99] backdrop-blur-xl flex items-center gap-3 sm:h-[7vh]  h-[10vh]">
+      <div className="w-full bg-black opacity-90 justify-between px-3 fixed z-[99] backdrop-blur-xl flex items-center gap-3 sm:h-[7vh]  h-[10vh]">
         <div className="flex items-center gap-3">
           <i
             onClick={() => navigate("/")}
-            className="text-3xl cursor-pointer  bg-blue-500 square-full ri-arrow-left-line"
+            className="text-3xl cursor-pointer  bg-cyan-300 square-full ri-arrow-left-line"
           ></i>
-          <img className="w-[140px] rounded-full" src="/logo3.jpg" alt="Logo" />
+          <img className="w-[140px] " src="/logo3.jpg" alt="Logo" />
         </div>
         <div className="w-fit flex gap-3">
           <button
-            className=" hover:scale-90 sm:hover:scale-100 duration-300 inline-block w-fit h-fit sm:text-sm  rounded-md p-2 sm:p-0.5 font-semibold bg-sky-400 "
+            className=" hover:scale-90 sm:hover:scale-100 duration-300 inline-block w-fit h-fit sm:text-sm  rounded-md p-2 sm:p-0.5 font-semibold bg-cyan-300 "
             onClick={downloadSongs}
             disabled={download}
           >
             {download ? "downloading..." : "Download All Songs"}
           </button>
-          <button
-            className=" hover:scale-90 sm:hover:scale-100 duration-300 inline-block w-fit h-fit sm:text-sm  rounded-md p-2 sm:p-0.5 font-semibold bg-sky-400 "
-            onClick={() => navigate("/import")}
-          >
-            Import songs
-          </button>
-          <button
-            className=" hover:scale-90 sm:hover:scale-100 duration-300 inline-block w-fit h-fit sm:text-sm  rounded-md p-2 sm:p-0.5 font-semibold bg-sky-400 "
-            onClick={downloadSongsfile}
-          >
-            Export songs
-          </button>
         </div>
       </div>
 
       {details.length > 0 ? (
-        <div className="flex flex-col w-full">
-          <div className="text-white p-10 pt-[15vh] pb-[30vh] sm:pt-[10vh] sm:pb-[35vh] sm:p-3 sm:gap-3 bg-slate-700 min-h-[60vh] overflow-y-auto">
-            <h2 className="text-xl font-bold mb-4">Your Liked Songs</h2>
+        <div className="flex bg-gray-950 flex-col w-full">
+          <div className="text-white p-10 pt-[15vh] pb-[30vh] sm:pt-[10vh] sm:pb-[35vh] sm:p-3 sm:gap-3 bg-gray-950 min-h-[60vh] overflow-y-auto">
+            <h2 className="text-xl text-cyan-300 font-bold mb-4">Your Liked Songs</h2>
             <div className="flex flex-wrap gap-5 justify-center">
               {details?.map((d, i) => (
                 <div
                   title="click on song image or name to play the song"
                   key={i}
-                  className="items-center justify-center relative hover:scale-95 sm:hover:scale-100 duration-150 w-[40%] flex mb-3 sm:mb-3 sm:w-full sm:flex sm:items-center sm:gap-3  rounded-md h-[10vw] sm:h-[15vh] cursor-pointer bg-slate-600  "
+                  className="items-center justify-center relative hover:scale-95 sm:hover:scale-100 duration-150 w-[40%] flex mb-3 sm:mb-3 sm:w-full sm:flex sm:items-center sm:gap-3 rounded-md h-[10vw] sm:h-[15vh] cursor-pointer bg-[#0B2838] active:shadow-[0_0_20px_8px_cyan]"
+
                 >
                   <div
                     onClick={() => audioseter(i)}
@@ -404,7 +424,7 @@ function Likes() {
                       src={d.image[2].url}
                       alt=""
                     />
-                    <p className="pl-1 text-green-400">{i + 1}</p>
+                    <p className="pl-1 text-blue-400">{i + 1}</p>
                     <img
                       className={`absolute top-0 w-[8%] sm:w-[10%] rounded-md ${
                         d.id === songlink[0]?.id ? "block" : "hidden"
@@ -445,7 +465,7 @@ function Likes() {
                       event.stopPropagation();
                       removehandle(d.id, i);
                     }}
-                    className="text-xl hover:scale-150 sm:hover:scale-100 duration-300 cursor-pointer text-zinc-300 ri-dislike-fill"
+                    className="text-xl hover:scale-150 sm:hover:scale-100 duration-300 cursor-pointer text-pink-700 ri-dislike-fill"
                   ></i>
                 </div>
               ))}
@@ -453,13 +473,13 @@ function Likes() {
           </div>
 
           {suggSong && suggSong.length > 0 && (
-            <div className="text-white p-10 pt-[5vh] pb-[30vh] sm:pt-[5vh] sm:pb-[35vh] sm:p-3 sm:gap-3 bg-slate-800 min-h-[60vh] overflow-y-auto">
-              <h2 className="text-xl font-bold mb-4">Suggested Songs</h2>
+            <div className="text-white p-10 pt-[5vh] pb-[30vh] sm:pt-[5vh] sm:pb-[35vh] sm:p-3 sm:gap-3 bg-gray-950 min-h-[60vh] overflow-y-auto">
+              <h2 className="text-xl text-cyan-300 font-bold mb-4">Suggested Songs</h2>
               <div className="flex flex-wrap gap-5 justify-center">
                 {suggSong.map((song, i) => (
                   <div
                     key={i}
-                    className="items-center justify-center relative hover:scale-95 sm:hover:scale-100 duration-150 w-[40%] flex mb-3 sm:mb-3 sm:w-full sm:flex sm:items-center sm:gap-3 rounded-md h-[10vw] sm:h-[15vh] cursor-pointer bg-slate-600"
+                    className="items-center justify-center relative hover:scale-95 sm:hover:scale-100 duration-150 w-[40%] flex mb-3 sm:mb-3 sm:w-full sm:flex sm:items-center sm:gap-3 rounded-md h-[10vw] sm:h-[15vh] cursor-pointer bg-gray-900"
                     onClick={() => playSong(song)}
                   >
                     <div className="flex w-[80%] items-center">
@@ -477,7 +497,7 @@ function Likes() {
                           <h3 className="text-sm sm:text-xs leading-none font-bold">
                             {song.name}
                           </h3>
-                          <h4 className="text-xs sm:text-[2.5vw] text-zinc-300">
+                          <h4 className="text-xs sm:text-[2.5vw] text-cyan-300">
                             {song.album.name}
                           </h4>
                         </div>
@@ -490,7 +510,7 @@ function Likes() {
                         console.log('Like button clicked for song:', song);
                         likehandle(song);
                       }}
-                      className="m-auto flex w-[3vw] sm:w-[9vw] rounded-full justify-center items-center h-[3vw] sm:h-[9vw] text-xl bg-green-500 duration-300 cursor-pointer text-zinc-300 ri-heart-3-fill"
+                      className="m-auto flex w-[3vw] sm:w-[9vw] rounded-full justify-center items-center h-[3vw] sm:h-[9vw] text-xl bg-cyan-300 duration-300 cursor-pointer text-white-700 ri-heart-3-fill"
                     ></i>
                   </div>
                 ))}
@@ -503,6 +523,7 @@ function Likes() {
           onClick={() => emptyfile()}
           className="absolute w-[25%] sm:w-[60%] left-1/2 top-1/2 -translate-y-1/2 -translate-x-1/2  cursor-pointer"
         >
+          <img src={empty} alt="Empty" className="w-full h-auto mb-4" />
           <p className=" text-base font-bold text-zinc-300">
             it's empty , liked songs will be shown in this page
           </p>
@@ -568,7 +589,6 @@ function Likes() {
                   onPause={() => setaudiocheck(false)}
                   onPlay={() => setaudiocheck(true)}
                   controls
-                  autoPlay
                   onEnded={next}
                   src={e?.downloadUrl[4]?.url}
                 ></audio>

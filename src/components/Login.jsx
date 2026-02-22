@@ -3,10 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faUser, faLock, faHome } from '@fortawesome/free-solid-svg-icons';
 import toast, { Toaster } from 'react-hot-toast';
-import axios from 'axios';
+import authApi from '../api/authApi';
 import '../stylehomepage.css';
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -29,14 +27,12 @@ const Login = () => {
     setIsLoading(true);
 
     try {
-      // Make API call to backend
-      const response = await axios.post(`${API_BASE_URL}/auth/login`, {
-        email: formData.email,
-        password: formData.password
-      });
+      // Use mock API
+      const response = await authApi.login(formData.email, formData.password);
       
-      // Store token and user data
-      const { token, data } = response.data;
+      console.log('Full login response:', response);
+      const { token, data } = response;
+      console.log('User data to be stored:', data.user);
       localStorage.setItem('token', token);
       sessionStorage.setItem('currentUser', JSON.stringify(data.user));
 
@@ -44,7 +40,7 @@ const Login = () => {
       navigate('/');
     } catch (error) {
       console.error('Login error:', error);
-      const errorMessage = error.response?.data?.message || 'Login failed. Please try again.';
+      const errorMessage = error.message || 'Login failed. Please try again.';
       toast.error(errorMessage);
     } finally {
       setIsLoading(false);

@@ -1,12 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate, json, useNavigate } from "react-router-dom";
-import logo from "./../../public/logo3.jpg";
+import logo from "/logo3.jpg";
 import axios from "axios";
-import Loading from "./Loading";
-import Dropdown from "react-dropdown";
-import "react-dropdown/style.css";
-import wavs from "../../public/wavs.gif";
-import wait from "../../public/wait.gif";
+
 import {
   animate,
   circIn,
@@ -85,6 +81,17 @@ const Home = () => {
   const [comments, setComments] = useState([]);
   const [showCommentInput, setShowCommentInput] = useState(false);
   const [newComment, setNewComment] = useState('');
+
+  // Load user data from sessionStorage when component mounts
+  useEffect(() => {
+    const userData = sessionStorage.getItem('currentUser');
+    console.log('Raw user data from sessionStorage:', userData);
+    if (userData) {
+      const parsedUserData = JSON.parse(userData);
+      console.log('Parsed user data:', parsedUserData);
+      setCurrentUser(parsedUserData);
+    }
+  }, []);
 
   const options = [
     "hindi",
@@ -513,14 +520,6 @@ const Home = () => {
   var title = songlink[0]?.name;
   document.title = `${title ? title : "THE ULTIMATE SONGS"}`;
 
-  useEffect(() => {
-    // Load user data from sessionStorage
-    const userStr = sessionStorage.getItem('currentUser');
-    if (userStr) {
-      setCurrentUser(JSON.parse(userStr));
-    }
-  }, []);
-
   // Handle logout
   const handleLogout = () => {
     sessionStorage.removeItem('currentUser');
@@ -828,7 +827,9 @@ const Home = () => {
           <Link to="/about"><FontAwesomeIcon icon={faInfoCircle} /> About</Link>
           {currentUser ? (
             <>
-              <span className="text-cyan-300 mr-4">Welcome, {currentUser.username}</span>
+              <span className="text-cyan-300 mr-2">
+                Welcome, {currentUser.name || currentUser.username || currentUser.email || 'User'}
+              </span>
               <button onClick={handleLogout} className="text-white hover:text-cyan-300">
                 <FontAwesomeIcon icon={faSignInAlt} /> Logout
               </button>

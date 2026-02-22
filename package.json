@@ -1,7 +1,7 @@
 {
-  "name": "the-ultimate-songs-collection",
+  "name": "vibez-music-streaming",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -62,8 +62,8 @@
     "tailwindcss": "^3.4.1",
     "vite": "^6.3.1"
   },
-  "description": "![Screenshot 2024-04-21 161657](https://github.com/patelharsh80874/THE-ULTIMATE-SONGS-WEBAPP/assets/110234600/a3ebe5a5-c50c-48ea-b4de-5531846ffeb9)",
+  "description": "A modern music streaming web application with playlists, lyrics, and audio player",
   "main": "index.html",
-  "author": "HARSH PATEL",
+  "author": "",
   "license": "ISC"
 }

@@ -2,7 +2,7 @@ import axios from "axios";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Loading from "./Loading";
-import wavs from "../../public/wavs.gif";
+import wavs from "/wavs.gif";
 import {
   animate,
   circIn,
@@ -656,13 +656,7 @@ const AlbumDetails = () => {
           </Link>
         ))}
         <div className="flex gap-3 text-2xl  ">
-            <h1>MADE BY ❤️ HARSH PATEL</h1>
-            <a
-              target="_blank"
-              href="https://www.instagram.com/harsh_patel_80874/"
-            >
-              <i className=" ri-instagram-fill"></i>
-            </a>
+            <h1>Made with ❤️</h1>
           </div>
       </div> */}
 
@@ -841,7 +835,6 @@ const AlbumDetails = () => {
                 onPause={()=>setaudiocheck(false)}
                 onPlay={()=>setaudiocheck(true)}
                 controls
-                autoPlay
                 onEnded={() => next()}
                 src={e?.downloadUrl[4]?.url}
               ></audio>

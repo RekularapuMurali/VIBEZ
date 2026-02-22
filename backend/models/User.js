@@ -26,12 +26,28 @@ const userSchema = new mongoose.Schema({
     default: Date.now
   },
   likedSongs: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Song'
+    type: mongoose.Schema.Types.Mixed, // Store full song object
+    required: false
   }],
   playlists: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Playlist'
+  }],
+  comments: [{
+    songId: {
+      type: String,
+      required: true
+    },
+    text: {
+      type: String,
+      required: true
+    },
+    songName: String,
+    artistName: String,
+    createdAt: {
+      type: Date,
+      default: Date.now
+    }
   }]
 }, {
   collection: process.env.COLLECTION_USERS || 'users'

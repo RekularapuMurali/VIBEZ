@@ -1,5 +1,5 @@
 import React from 'react'
-import logo from './../../public/logo3.jpg';
+import logo from '/logo3.jpg';
 
 const Navbar = () => {
   return (

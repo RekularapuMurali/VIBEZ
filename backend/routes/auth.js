@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
 
@@ -9,18 +10,24 @@ const createSendToken = (user, statusCode, res) => {
   // Create token
   const token = jwt.sign(
     { id: user._id },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN }
+    process.env.JWT_SECRET || 'your_jwt_secret_key_here',
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 
   // Remove password from output
-  user.password = undefined;
+  const userObj = user.toObject();
+  delete userObj.password;
 
   res.status(statusCode).json({
     status: 'success',
     token,
     data: {
-      user
+      user: {
+        id: userObj._id,
+        name: userObj.name,
+        email: userObj.email,
+        createdAt: userObj.createdAt
+      }
     }
   });
 };
@@ -31,7 +38,7 @@ router.post('/signup', async (req, res) => {
     const { name, email, password } = req.body;
 
     // Check if user already exists
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: email.toLowerCase() });
     if (existingUser) {
       return res.status(400).json({
         status: 'error',
@@ -39,10 +46,10 @@ router.post('/signup', async (req, res) => {
       });
     }
 
-    // Create new user
+    // Create new user (password will be hashed by pre-save middleware)
     const newUser = await User.create({
       name,
-      email,
+      email: email.toLowerCase(),
       password
     });
 
@@ -70,7 +77,7 @@ router.post('/login', async (req, res) => {
     }
 
     // Check if user exists && password is correct
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
     
     if (!user || !(await user.correctPassword(password, user.password))) {
       return res.status(401).json({
@@ -89,15 +96,20 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// Get current user
+// Get current user (protected route)
 router.get('/me', protect, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id);
+    const user = await User.findById(req.user._id);
     
     res.status(200).json({
       status: 'success',
       data: {
-        user
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          createdAt: user.createdAt
+        }
       }
     });
   } catch (error) {
@@ -108,8 +120,8 @@ router.get('/me', protect, async (req, res) => {
   }
 });
 
-// Logout route (client-side will handle token removal)
-router.get('/logout', (req, res) => {
+// Logout route
+router.post('/logout', (req, res) => {
   res.status(200).json({
     status: 'success',
     message: 'Logged out successfully'

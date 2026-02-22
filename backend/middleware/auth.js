@@ -20,7 +20,7 @@ exports.protect = async (req, res, next) => {
     }
 
     // 2) Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your_jwt_secret_key_here');
 
     // 3) Check if user still exists
     const user = await User.findById(decoded.id);

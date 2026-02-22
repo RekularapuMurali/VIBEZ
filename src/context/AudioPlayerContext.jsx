@@ -40,6 +40,23 @@ export const AudioPlayerProvider = ({ children }) => {
     }
   }, [currentSong, volume, isMuted]);
 
+  const updateRecentlyPlayed = (song) => {
+    let recentSongs = JSON.parse(localStorage.getItem('recentlyPlayed') || '[]');
+    
+    // Remove the song if it already exists
+    recentSongs = recentSongs.filter(s => s.id !== song.id);
+    
+    // Add the song to the beginning of the array
+    recentSongs.unshift(song);
+    
+    // Keep only the last 50 songs
+    if (recentSongs.length > 50) {
+      recentSongs = recentSongs.slice(0, 50);
+    }
+    
+    localStorage.setItem('recentlyPlayed', JSON.stringify(recentSongs));
+  };
+
   const playSong = (song, songList = [], index = 0) => {
     setCurrentSong(song);
     setPlaylist(songList);
@@ -54,6 +71,9 @@ export const AudioPlayerProvider = ({ children }) => {
         toast.error('Failed to play song');
       });
     }
+
+    // Update recently played songs
+    updateRecentlyPlayed(song);
   };
 
   const togglePlayPause = () => {

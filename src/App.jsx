@@ -19,6 +19,16 @@ import Contact from "./components/Contact";
 import Vibes2025 from "./components/Vibes2025";
 import Login from "./components/Login";
 import Signup from "./components/Signup";
+import About from "./components/About";
+
+// Add demo user to session storage for testing
+if (!sessionStorage.getItem('currentUser')) {
+  sessionStorage.setItem('currentUser', JSON.stringify({
+    id: '1',
+    name: 'Demo User',
+    email: 'demo@example.com'
+  }));
+}
 
 // PrivateRoute component to handle authentication
 const PrivateRoute = ({ children }) => {
@@ -59,6 +69,7 @@ const App = () => {
           <Route path="/library" element={<PrivateRoute><Library /></PrivateRoute>} />
           <Route path="/contact" element={<PrivateRoute><Contact /></PrivateRoute>} />
           <Route path="/2025-vibes" element={<PrivateRoute><Vibes2025 /></PrivateRoute>} />
+          <Route path="/about" element={<PrivateRoute><About /></PrivateRoute>} />
         </Routes>
         {shouldShowPlayer && <PersistentAudioPlayer />}
       </div>

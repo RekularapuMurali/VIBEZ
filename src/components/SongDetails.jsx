@@ -1,5 +1,7 @@
 import axios from "axios";
 import React, { useEffect, useState } from "react";
+import wavs from "/wavs.gif";
+import noimg from "/noimg.png";
 import {
   Link,
   Navigate,
@@ -7,9 +9,7 @@ import {
   useNavigate,
   useParams,
 } from "react-router-dom";
-import Loading from "./Loading";
-import wavs from "../../public/wavs.gif";
-import noimg from "../../public/noimg.png";
+
 import {
   animate,
   circIn,
@@ -25,6 +25,8 @@ import { Bounce, Expo, Power4, Sine } from "gsap/all";
 import { Circ } from "gsap/all";
 import toast, { Toaster } from "react-hot-toast";
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+
 const SongDetails = () => {
   let { id } = useParams();
   // let { pathname } = useLocation();
@@ -36,6 +38,9 @@ const SongDetails = () => {
   const [like, setlike] = useState("");
   const [like2, setlike2] = useState(false);
   const [existingData, setexistingData] = useState(null);
+  const [isLiked, setIsLiked] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [likedSongs, setLikedSongs] = useState([]);
 
   const Getdetails = async () => {
     try {
@@ -56,8 +61,77 @@ const SongDetails = () => {
       );
       // setdetails(data.data.songs);
       setsong(data?.data);
+      checkIfLiked();
     } catch (error) {
       console.log("error", error);
+    }
+  };
+
+  const fetchLikedSongs = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const response = await axios.get(`${API_BASE_URL}/songs/liked`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      setLikedSongs(response.data);
+    } catch (error) {
+      console.error('Error fetching liked songs:', error);
+    }
+  };
+
+  const checkIfLiked = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const response = await axios.get(`${API_BASE_URL}/songs/${id}/check-like`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      setIsLiked(response.data.isLiked);
+    } catch (error) {
+      console.error('Error checking like status:', error);
+    }
+  };
+
+  const handleLike = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('token');
+      if (!token) {
+        toast.error('Please login to like songs');
+        Navigate('/login');
+        return;
+      }
+
+      if (isLiked) {
+        await axios.delete(`${API_BASE_URL}/songs/${id}/like`, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+        setIsLiked(false);
+        toast.success('Song unliked');
+      } else {
+        await axios.post(`${API_BASE_URL}/songs/${id}/like`, {}, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+        setIsLiked(true);
+        toast.success('Song liked');
+      }
+      fetchLikedSongs();
+    } catch (error) {
+      console.error('Error liking song:', error);
+      toast.error(error.response?.data?.message || 'Error liking song');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -292,9 +366,13 @@ const SongDetails = () => {
     }
   }, [details, song, like, songlink, like2]);
 
-  // useEffect(() => {
-  //   Getdetails();
-  // }, []);
+  useEffect(() => {
+    fetchLikedSongs();
+  }, []);
+
+  useEffect(() => {
+    checkIfLiked();
+  }, [id]);
 
   var title = songlink[0]?.name;
 
@@ -330,17 +408,12 @@ const SongDetails = () => {
             <div className="w-[80%] sm:w-full flex flex-col gap-1 h-full text-zinc-300 ">
               <p className="text-3xl flex  gap-5  font-bold text-zinc-100">
                 {e.name}
-                {existingData.find((element) => element.id == e.id) ? (
                   <i
-                    onClick={() => likehandle2(e)}
-                    className={`text-xl w-[3vw] sm:w-[9vw] rounded-full  h-[3vw] sm:h-[9vw]    duration-300 cursor-pointer text-red-500  ri-heart-3-fill`}
+                  onClick={handleLike}
+                  className={`text-xl w-[3vw] sm:w-[9vw] rounded-full h-[3vw] sm:h-[9vw] duration-300 cursor-pointer ${
+                    isLiked ? 'text-red-500' : 'text-zinc-300'
+                  } ri-heart-3-fill`}
                   ></i>
-                ) : (
-                  <i
-                    onClick={() => likehandle2(e)}
-                    className={`text-xl  w-[3vw] sm:w-[9vw] rounded-full  h-[3vw] sm:h-[9vw]   duration-300 cursor-pointer text-zinc-300  ri-heart-3-fill`}
-                  ></i>
-                )}
               </p>
               <p
                 onClick={() => Navigate(`/albums/details/${e.album.id}`)}
@@ -560,9 +633,9 @@ const SongDetails = () => {
                 className="hidden sm:visible sm:flex cursor-pointer  items-center justify-center bg-green-700 sm:w-[9vw] sm:h-[9vw] w-[3vw] h-[3vw]   rounded-full text-2xl ri-download-line"
               ></i>
               <i
-                onClick={() => likehandle(e)}
+                onClick={() => handleLike()}
                 className={`text-xl hover:scale-150 sm:hover:scale-100 duration-300 cursor-pointer ${
-                  like ? "text-red-500" : "text-zinc-300"
+                  loading ? "text-gray-500" : isLiked ? "text-red-500" : "text-zinc-300"
                 }  ri-heart-3-fill`}
               ></i>
 

@@ -1,13 +1,55 @@
 const express = require('express');
 const router = express.Router();
-const Song = require('../models/Song');
-const { protect } = require('../middleware/auth');
+
+// Mock songs data
+const songs = [
+  {
+    id: '1',
+    title: 'Demo Song 1',
+    artist: 'Demo Artist',
+    album: 'Demo Album',
+    duration: '3:45',
+    url: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    coverImage: 'https://via.placeholder.com/300x300/1db954/ffffff?text=Demo+Song+1',
+    genre: 'Pop',
+    year: 2024,
+    likes: 42,
+    plays: 1234
+  },
+  {
+    id: '2',
+    title: 'Demo Song 2',
+    artist: 'Demo Artist',
+    album: 'Demo Album',
+    duration: '4:20',
+    url: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    coverImage: 'https://via.placeholder.com/300x300/1db954/ffffff?text=Demo+Song+2',
+    genre: 'Rock',
+    year: 2024,
+    likes: 38,
+    plays: 987
+  },
+  {
+    id: '3',
+    title: 'Demo Song 3',
+    artist: 'Another Artist',
+    album: 'Another Album',
+    duration: '3:15',
+    url: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    coverImage: 'https://via.placeholder.com/300x300/1db954/ffffff?text=Demo+Song+3',
+    genre: 'Jazz',
+    year: 2023,
+    likes: 55,
+    plays: 2100
+  }
+];
+
+// Mock likes data
+const likes = [];
 
 // Get all songs
 router.get('/', async (req, res) => {
   try {
-    const songs = await Song.find();
-    
     res.status(200).json({
       status: 'success',
       results: songs.length,
@@ -26,7 +68,7 @@ router.get('/', async (req, res) => {
 // Get a single song
 router.get('/:id', async (req, res) => {
   try {
-    const song = await Song.findOne({ id: req.params.id });
+    const song = songs.find(s => s.id === req.params.id);
     
     if (!song) {
       return res.status(404).json({
@@ -50,9 +92,12 @@ router.get('/:id', async (req, res) => {
 });
 
 // Like a song
-router.post('/:id/like', protect, async (req, res) => {
+router.post('/:id/like', async (req, res) => {
   try {
-    const song = await Song.findOne({ id: req.params.id });
+    const songId = req.params.id;
+    const userId = '1'; // Mock user ID
+    
+    const song = songs.find(s => s.id === songId);
     
     if (!song) {
       return res.status(404).json({
@@ -62,27 +107,29 @@ router.post('/:id/like', protect, async (req, res) => {
     }
     
     // Check if user already liked the song
-    if (song.likes.includes(req.user.id)) {
+    const existingLike = likes.find(like => like.userId === userId && like.songId === songId);
+    
+    if (existingLike) {
       return res.status(400).json({
         status: 'error',
         message: 'You have already liked this song'
       });
     }
     
-    // Add user to likes array
-    song.likes.push(req.user.id);
-    await song.save();
+    // Create new like
+    likes.push({
+      id: (likes.length + 1).toString(),
+      userId,
+      songId,
+      createdAt: new Date()
+    });
     
-    // Add song to user's liked songs
-    req.user.likedSongs.push(song._id);
-    await req.user.save();
+    // Increment song likes
+    song.likes += 1;
     
     res.status(200).json({
       status: 'success',
-      message: 'Song liked successfully',
-      data: {
-        song
-      }
+      message: 'Song liked successfully'
     });
   } catch (error) {
     res.status(400).json({
@@ -93,9 +140,12 @@ router.post('/:id/like', protect, async (req, res) => {
 });
 
 // Unlike a song
-router.delete('/:id/like', protect, async (req, res) => {
+router.delete('/:id/like', async (req, res) => {
   try {
-    const song = await Song.findOne({ id: req.params.id });
+    const songId = req.params.id;
+    const userId = '1'; // Mock user ID
+    
+    const song = songs.find(s => s.id === songId);
     
     if (!song) {
       return res.status(404).json({
@@ -104,28 +154,24 @@ router.delete('/:id/like', protect, async (req, res) => {
       });
     }
     
-    // Check if user has liked the song
-    if (!song.likes.includes(req.user.id)) {
+    // Find and remove like
+    const likeIndex = likes.findIndex(like => like.userId === userId && like.songId === songId);
+    
+    if (likeIndex === -1) {
       return res.status(400).json({
         status: 'error',
         message: 'You have not liked this song'
       });
     }
     
-    // Remove user from likes array
-    song.likes = song.likes.filter(id => id.toString() !== req.user.id.toString());
-    await song.save();
+    likes.splice(likeIndex, 1);
     
-    // Remove song from user's liked songs
-    req.user.likedSongs = req.user.likedSongs.filter(id => id.toString() !== song._id.toString());
-    await req.user.save();
+    // Decrement song likes
+    song.likes = Math.max(0, song.likes - 1);
     
     res.status(200).json({
       status: 'success',
-      message: 'Song unliked successfully',
-      data: {
-        song
-      }
+      message: 'Song unliked successfully'
     });
   } catch (error) {
     res.status(400).json({
@@ -135,61 +181,20 @@ router.delete('/:id/like', protect, async (req, res) => {
   }
 });
 
-// Add a comment to a song
-router.post('/:id/comments', protect, async (req, res) => {
+// Get liked songs
+router.get('/user/liked', async (req, res) => {
   try {
-    const song = await Song.findOne({ id: req.params.id });
-    
-    if (!song) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'Song not found'
-      });
-    }
-    
-    const { text } = req.body;
-    
-    if (!text) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Please provide a comment'
-      });
-    }
-    
-    // Add comment
-    song.comments.push({
-      user: req.user.id,
-      text
-    });
-    
-    await song.save();
-    
-    res.status(201).json({
-      status: 'success',
-      message: 'Comment added successfully',
-      data: {
-        song
-      }
-    });
-  } catch (error) {
-    res.status(400).json({
-      status: 'error',
-      message: error.message
-    });
-  }
-});
-
-// Get user's liked songs
-router.get('/user/liked', protect, async (req, res) => {
-  try {
-    // Populate the likedSongs field with song details
-    await req.user.populate('likedSongs');
+    const userId = '1'; // Mock user ID
+    const userLikes = likes.filter(like => like.userId === userId);
+    const likedSongs = songs.filter(song => 
+      userLikes.some(like => like.songId === song.id)
+    );
     
     res.status(200).json({
       status: 'success',
-      results: req.user.likedSongs.length,
+      results: likedSongs.length,
       data: {
-        songs: req.user.likedSongs
+        songs: likedSongs
       }
     });
   } catch (error) {
